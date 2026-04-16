@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>関数グラフ描画アプリ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 12px 20px;
+      background: #16213e;
+      border-bottom: 1px solid #0f3460;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #e94560;
+    }
+
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: #16213e;
+      border-right: 1px solid #0f3460;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .sidebar-section {
+      padding: 14px 16px;
+      border-bottom: 1px solid #0f3460;
+    }
+
+    .sidebar-section h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #888;
+      margin-bottom: 10px;
+    }
+
+    /* Function list */
+    .fn-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .fn-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #0f3460;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .fn-color-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .fn-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #e0e0e0;
+      font-size: 0.95rem;
+      font-family: 'Courier New', monospace;
+      outline: none;
+    }
+
+    .fn-input::placeholder { color: #555; }
+
+    .fn-toggle {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #888;
+      font-size: 0.85rem;
+      padding: 2px 4px;
+    }
+
+    .fn-toggle:hover { color: #e0e0e0; }
+
+    .fn-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #666;
+      font-size: 1rem;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+
+    .fn-delete:hover { color: #e94560; }
+
+    .fn-error { font-size: 0.72rem; color: #e94560; padding: 2px 0 0 20px; }
+
+    .btn-add {
+      width: 100%;
+      padding: 8px;
+      background: #e94560;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      margin-top: 8px;
+      transition: background 0.2s;
+    }
+
+    .btn-add:hover { background: #c73652; }
+
+    /* Range controls */
+    .range-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .range-field label {
+      display: block;
+      font-size: 0.72rem;
+      color: #888;
+      margin-bottom: 3px;
+    }
+
+    .range-field input {
+      width: 100%;
+      padding: 5px 8px;
+      background: #0f3460;
+      border: 1px solid #1a4a8a;
+      border-radius: 6px;
+      color: #e0e0e0;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .range-field input:focus { border-color: #e94560; }
+
+    .btn-reset {
+      width: 100%;
+      padding: 7px;
+      background: #0f3460;
+      color: #aaa;
+      border: 1px solid #1a4a8a;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      margin-top: 8px;
+      transition: background 0.2s;
+    }
+
+    .btn-reset:hover { background: #1a4a8a; color: #e0e0e0; }
+
+    /* Options */
+    .option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .option-row label { font-size: 0.85rem; color: #bbb; }
+
+    .toggle-switch {
+      position: relative;
+      width: 36px; height: 20px;
+    }
+
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #333;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .slider::before {
+      content: '';
+      position: absolute;
+      width: 14px; height: 14px;
+      left: 3px; top: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+
+    input:checked + .slider { background: #e94560; }
+    input:checked + .slider::before { transform: translateX(16px); }
+
+    /* Hints */
+    .hint-list { list-style: none; }
+
+    .hint-list li {
+      font-size: 0.78rem;
+      color: #888;
+      padding: 2px 0;
+      font-family: 'Courier New', monospace;
+    }
+
+    .hint-list li span { color: #aaa; }
+
+    /* Canvas area */
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active { cursor: grabbing; }
+
+    .zoom-btns {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .zoom-btns button {
+      width: 34px; height: 34px;
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      color: #e0e0e0;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .zoom-btns button:hover { background: #0f3460; }
+
+    .coords-display {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      font-size: 0.75rem;
+      color: #666;
+      font-family: 'Courier New', monospace;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>関数グラフ描画</h1>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+
+    <!-- Functions -->
+    <div class="sidebar-section">
+      <h2>関数</h2>
+      <div class="fn-list" id="fnList"></div>
+      <button class="btn-add" onclick="addFunction()">+ 関数を追加</button>
+    </div>
+
+    <!-- Range -->
+    <div class="sidebar-section">
+      <h2>表示範囲</h2>
+      <div class="range-grid">
+        <div class="range-field">
+          <label>x 最小</label>
+          <input type="number" id="xMin" value="-10" step="1" oninput="onRangeChange()">
+        </div>
+        <div class="range-field">
+          <label>x 最大</label>
+          <input type="number" id="xMax" value="10" step="1" oninput="onRangeChange()">
+        </div>
+        <div class="range-field">
+          <label>y 最小</label>
+          <input type="number" id="yMin" value="-10" step="1" oninput="onRangeChange()">
+        </div>
+        <div class="range-field">
+          <label>y 最大</label>
+          <input type="number" id="yMax" value="10" step="1" oninput="onRangeChange()">
+        </div>
+      </div>
+      <button class="btn-reset" onclick="resetView()">リセット</button>
+    </div>
+
+    <!-- Options -->
+    <div class="sidebar-section">
+      <h2>オプション</h2>
+      <div class="option-row">
+        <label>グリッド表示</label>
+        <label class="toggle-switch">
+          <input type="checkbox" id="optGrid" checked onchange="draw()">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="option-row">
+        <label>軸ラベル</label>
+        <label class="toggle-switch">
+          <input type="checkbox" id="optLabels" checked onchange="draw()">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="option-row">
+        <label>点線グリッド</label>
+        <label class="toggle-switch">
+          <input type="checkbox" id="optDotGrid" onchange="draw()">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Hints -->
+    <div class="sidebar-section">
+      <h2>使用できる関数・定数</h2>
+      <ul class="hint-list">
+        <li><span>sin(x)</span>、<span>cos(x)</span>、<span>tan(x)</span></li>
+        <li><span>asin(x)</span>、<span>acos(x)</span>、<span>atan(x)</span></li>
+        <li><span>sqrt(x)</span>、<span>cbrt(x)</span>、<span>abs(x)</span></li>
+        <li><span>log(x)</span>（自然対数）、<span>log10(x)</span></li>
+        <li><span>exp(x)</span>、<span>pow(x, n)</span></li>
+        <li><span>floor(x)</span>、<span>ceil(x)</span>、<span>round(x)</span></li>
+        <li><span>PI</span>、<span>E</span></li>
+        <li>演算子: <span>+  -  *  /  **  %</span></li>
+      </ul>
+    </div>
+
+  </aside>
+
+  <div class="canvas-wrap">
+    <canvas id="graph"></canvas>
+    <div class="zoom-btns">
+      <button onclick="zoom(0.8)" title="ズームイン">+</button>
+      <button onclick="zoom(1.25)" title="ズームアウト">−</button>
+    </div>
+    <div class="coords-display" id="coords"></div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const COLORS = ['#e94560','#00d4ff','#a8ff3e','#ffbe0b','#fb5607','#8338ec','#3a86ff','#ff006e'];
+
+let functions = [];   // { expr, color, enabled, compiled }
+let view = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+let idSeq = 0;
+
+// ─── Canvas setup ─────────────────────────────────────────────────────────────
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  const wrap = canvas.parentElement;
+  canvas.width  = wrap.clientWidth  * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width  = wrap.clientWidth  + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  draw();
+}
+
+window.addEventListener('resize', resize);
+
+// ─── Safe expression compiler ─────────────────────────────────────────────────
+const MATH_SAFE = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan,
+  asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2,
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+  sqrt: Math.sqrt, cbrt: Math.cbrt, abs: Math.abs,
+  log: Math.log, log2: Math.log2, log10: Math.log10,
+  exp: Math.exp, pow: Math.pow,
+  floor: Math.floor, ceil: Math.ceil, round: Math.round,
+  sign: Math.sign, max: Math.max, min: Math.min,
+  PI: Math.PI, E: Math.E, Infinity,
+};
+
+function compile(expr) {
+  if (!expr.trim()) return null;
+  try {
+    // Replace ^ with ** for intuitive power notation
+    const sanitized = expr
+      .replace(/\^/g, '**')
+      .replace(/[^0-9x+\-*/%.(),\s_a-zA-Z]/g, '');
+
+    const keys = Object.keys(MATH_SAFE).join(', ');
+    const vals = Object.keys(MATH_SAFE).map(k => `MATH_SAFE.${k}`).join(', ');
+    // eslint-disable-next-line no-new-func
+    const fn = new Function('x', 'MATH_SAFE',
+      `"use strict"; const { ${keys} } = MATH_SAFE; return (${sanitized});`
+    );
+    // quick validation
+    fn(1, MATH_SAFE);
+    return (x) => fn(x, MATH_SAFE);
+  } catch {
+    return null;
+  }
+}
+
+// ─── Function management ─────────────────────────────────────────────────────
+function addFunction(expr = '') {
+  const id = ++idSeq;
+  const color = COLORS[(functions.length) % COLORS.length];
+  functions.push({ id, expr, color, enabled: true, compiled: compile(expr), error: false });
+  renderFnList();
+  draw();
+  // Focus the new input
+  setTimeout(() => {
+    const el = document.querySelector(`[data-id="${id}"] .fn-input`);
+    if (el) el.focus();
+  }, 20);
+}
+
+function removeFunction(id) {
+  functions = functions.filter(f => f.id !== id);
+  renderFnList();
+  draw();
+}
+
+function toggleFunction(id) {
+  const f = functions.find(f => f.id === id);
+  if (f) { f.enabled = !f.enabled; renderFnList(); draw(); }
+}
+
+function updateExpr(id, expr) {
+  const f = functions.find(f => f.id === id);
+  if (!f) return;
+  f.expr = expr;
+  f.compiled = compile(expr);
+  f.error = (expr.trim() !== '' && !f.compiled);
+  draw();
+  // Update error indicator without full re-render
+  const item = document.querySelector(`[data-id="${id}"]`);
+  if (!item) return;
+  let errEl = item.nextElementSibling;
+  if (f.error) {
+    if (!errEl || !errEl.classList.contains('fn-error')) {
+      const div = document.createElement('div');
+      div.className = 'fn-error';
+      div.textContent = '構文エラー';
+      item.insertAdjacentElement('afterend', div);
+    }
+  } else {
+    if (errEl && errEl.classList.contains('fn-error')) errEl.remove();
+  }
+}
+
+function renderFnList() {
+  const list = document.getElementById('fnList');
+  list.innerHTML = '';
+  functions.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'fn-item';
+    row.dataset.id = f.id;
+
+    row.innerHTML = `
+      <div class="fn-color-dot" style="background:${f.color}" title="色を変更"></div>
+      <input class="fn-input" type="text" value="${f.expr}" placeholder="例: sin(x)" data-id="${f.id}">
+      <button class="fn-toggle" title="${f.enabled ? '非表示' : '表示'}">${f.enabled ? '👁' : '🙈'}</button>
+      <button class="fn-delete" title="削除">×</button>
+    `;
+
+    row.querySelector('.fn-input').addEventListener('input', e => updateExpr(f.id, e.target.value));
+    row.querySelector('.fn-toggle').addEventListener('click', () => toggleFunction(f.id));
+    row.querySelector('.fn-delete').addEventListener('click', () => removeFunction(f.id));
+    row.querySelector('.fn-color-dot').addEventListener('click', () => cycleColor(f.id));
+
+    list.appendChild(row);
+    if (f.error) {
+      const err = document.createElement('div');
+      err.className = 'fn-error';
+      err.textContent = '構文エラー';
+      list.appendChild(err);
+    }
+  });
+}
+
+function cycleColor(id) {
+  const f = functions.find(f => f.id === id);
+  if (!f) return;
+  const idx = COLORS.indexOf(f.color);
+  f.color = COLORS[(idx + 1) % COLORS.length];
+  renderFnList();
+  draw();
+}
+
+// ─── Coordinate transforms ─────────────────────────────────────────────────
+function toCanvas(x, y) {
+  const w = canvas.width, h = canvas.height;
+  const cx = (x - view.xMin) / (view.xMax - view.xMin) * w;
+  const cy = h - (y - view.yMin) / (view.yMax - view.yMin) * h;
+  return [cx, cy];
+}
+
+function toWorld(cx, cy) {
+  const w = canvas.width, h = canvas.height;
+  const x = view.xMin + cx / w * (view.xMax - view.xMin);
+  const y = view.yMin + (1 - cy / h) * (view.yMax - view.yMin);
+  return [x, y];
+}
+
+// ─── Draw ─────────────────────────────────────────────────────────────────────
+function niceTick(range) {
+  const raw = range / 8;
+  const exp = Math.floor(Math.log10(raw));
+  const frac = raw / 10 ** exp;
+  let nice;
+  if (frac < 1.5) nice = 1;
+  else if (frac < 3.5) nice = 2;
+  else if (frac < 7.5) nice = 5;
+  else nice = 10;
+  return nice * 10 ** exp;
+}
+
+function draw() {
+  const w = canvas.width, h = canvas.height;
+  const dpr = devicePixelRatio;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Background
+  ctx.fillStyle = '#1a1a2e';
+  ctx.fillRect(0, 0, w, h);
+
+  const showGrid   = document.getElementById('optGrid').checked;
+  const showLabels = document.getElementById('optLabels').checked;
+  const dotGrid    = document.getElementById('optDotGrid').checked;
+
+  const xRange = view.xMax - view.xMin;
+  const yRange = view.yMax - view.yMin;
+  const xTick = niceTick(xRange);
+  const yTick = niceTick(yRange);
+
+  // Grid
+  if (showGrid) {
+    ctx.strokeStyle = dotGrid ? 'transparent' : '#1e3a5f';
+    ctx.lineWidth = 1;
+
+    const xStart = Math.ceil(view.xMin / xTick) * xTick;
+    for (let x = xStart; x <= view.xMax + 1e-9; x += xTick) {
+      const [cx] = toCanvas(x, 0);
+      if (dotGrid) {
+        // draw dots along this vertical
+        const yStart2 = Math.ceil(view.yMin / yTick) * yTick;
+        for (let y = yStart2; y <= view.yMax + 1e-9; y += yTick) {
+          const [, cy] = toCanvas(0, y);
+          ctx.fillStyle = '#1e3a5f';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(cx, 0);
+        ctx.lineTo(cx, h);
+        ctx.stroke();
+      }
+    }
+
+    if (!dotGrid) {
+      const yStart = Math.ceil(view.yMin / yTick) * yTick;
+      for (let y = yStart; y <= view.yMax + 1e-9; y += yTick) {
+        const [, cy] = toCanvas(0, y);
+        ctx.beginPath();
+        ctx.moveTo(0, cy);
+        ctx.lineTo(w, cy);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Axes
+  const [axisX0, axisY0] = toCanvas(0, 0);
+  ctx.strokeStyle = '#4a6fa5';
+  ctx.lineWidth = 1.5;
+
+  ctx.beginPath();
+  ctx.moveTo(0, axisY0); ctx.lineTo(w, axisY0);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(axisX0, 0); ctx.lineTo(axisX0, h);
+  ctx.stroke();
+
+  // Axis labels / ticks
+  if (showLabels) {
+    ctx.fillStyle = '#888';
+    ctx.font = `${11 * dpr}px 'Courier New', monospace`;
+    ctx.textAlign = 'center';
+
+    const xStart = Math.ceil(view.xMin / xTick) * xTick;
+    for (let x = xStart; x <= view.xMax + 1e-9; x += xTick) {
+      if (Math.abs(x) < xTick * 0.01) continue;
+      const [cx, cy] = toCanvas(x, 0);
+      const labelY = Math.min(Math.max(cy + 14 * dpr, 12 * dpr), h - 4 * dpr);
+      ctx.fillText(fmt(x), cx, labelY);
+    }
+
+    ctx.textAlign = 'right';
+    const yStart = Math.ceil(view.yMin / yTick) * yTick;
+    for (let y = yStart; y <= view.yMax + 1e-9; y += yTick) {
+      if (Math.abs(y) < yTick * 0.01) continue;
+      const [cx, cy] = toCanvas(0, y);
+      const labelX = Math.min(Math.max(cx - 6 * dpr, 4 * dpr), w - 30 * dpr);
+      ctx.fillText(fmt(y), labelX, cy + 4 * dpr);
+    }
+  }
+
+  // Functions
+  functions.forEach(f => {
+    if (!f.enabled || !f.compiled) return;
+
+    ctx.strokeStyle = f.color;
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+
+    const steps = Math.round(w / dpr) * 2;
+    let penDown = false;
+    let prevY = null;
+
+    for (let i = 0; i <= steps; i++) {
+      const x = view.xMin + (i / steps) * xRange;
+      let y;
+      try { y = f.compiled(x); } catch { y = NaN; }
+
+      if (!isFinite(y)) { penDown = false; prevY = null; continue; }
+
+      // Detect discontinuity (very large jump)
+      const jumpThreshold = yRange * 5;
+      if (prevY !== null && Math.abs(y - prevY) > jumpThreshold) {
+        penDown = false;
+      }
+      prevY = y;
+
+      const [cx, cy] = toCanvas(x, y);
+      if (!penDown) { ctx.moveTo(cx, cy); penDown = true; }
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  });
+}
+
+function fmt(n) {
+  if (Number.isInteger(n)) return String(n);
+  return parseFloat(n.toPrecision(4)).toString();
+}
+
+// ─── Range inputs ─────────────────────────────────────────────────────────────
+function onRangeChange() {
+  const xMin = parseFloat(document.getElementById('xMin').value);
+  const xMax = parseFloat(document.getElementById('xMax').value);
+  const yMin = parseFloat(document.getElementById('yMin').value);
+  const yMax = parseFloat(document.getElementById('yMax').value);
+  if (isNaN(xMin) || isNaN(xMax) || isNaN(yMin) || isNaN(yMax)) return;
+  if (xMin >= xMax || yMin >= yMax) return;
+  view = { xMin, xMax, yMin, yMax };
+  draw();
+}
+
+function resetView() {
+  view = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+  document.getElementById('xMin').value = -10;
+  document.getElementById('xMax').value =  10;
+  document.getElementById('yMin').value = -10;
+  document.getElementById('yMax').value =  10;
+  draw();
+}
+
+function syncRangeInputs() {
+  document.getElementById('xMin').value = fmt(view.xMin);
+  document.getElementById('xMax').value = fmt(view.xMax);
+  document.getElementById('yMin').value = fmt(view.yMin);
+  document.getElementById('yMax').value = fmt(view.yMax);
+}
+
+// ─── Zoom ─────────────────────────────────────────────────────────────────────
+function zoom(factor, cx, cy) {
+  const w = canvas.width, h = canvas.height;
+  const [wx, wy] = (cx !== undefined) ? toWorld(cx, cy) : [(view.xMin + view.xMax) / 2, (view.yMin + view.yMax) / 2];
+
+  const xRange = (view.xMax - view.xMin) * factor;
+  const yRange = (view.yMax - view.yMin) * factor;
+  const xRatio = (cx !== undefined) ? (cx / w) : 0.5;
+  const yRatio = (cy !== undefined) ? (1 - cy / h) : 0.5;
+
+  view.xMin = wx - xRatio * xRange;
+  view.xMax = wx + (1 - xRatio) * xRange;
+  view.yMin = wy - yRatio * yRange;
+  view.yMax = wy + (1 - yRatio) * yRange;
+
+  syncRangeInputs();
+  draw();
+}
+
+// ─── Mouse / Touch interactions ──────────────────────────────────────────────
+let drag = null;
+
+canvas.addEventListener('mousedown', e => {
+  drag = { x: e.clientX, y: e.clientY, view: { ...view } };
+});
+
+window.addEventListener('mousemove', e => {
+  // Coordinates display
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * devicePixelRatio;
+  const my = (e.clientY - rect.top)  * devicePixelRatio;
+  const [wx, wy] = toWorld(mx, my);
+  document.getElementById('coords').textContent = `x = ${fmt(wx)},  y = ${fmt(wy)}`;
+
+  if (!drag) return;
+  const dx = (e.clientX - drag.x) / canvas.clientWidth  * (drag.view.xMax - drag.view.xMin);
+  const dy = (e.clientY - drag.y) / canvas.clientHeight * (drag.view.yMax - drag.view.yMin);
+  view.xMin = drag.view.xMin - dx;
+  view.xMax = drag.view.xMax - dx;
+  view.yMin = drag.view.yMin + dy;
+  view.yMax = drag.view.yMax + dy;
+  syncRangeInputs();
+  draw();
+});
+
+window.addEventListener('mouseup', () => { drag = null; });
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * devicePixelRatio;
+  const cy = (e.clientY - rect.top)  * devicePixelRatio;
+  const factor = e.deltaY > 0 ? 1.15 : 0.87;
+  zoom(factor, cx, cy);
+}, { passive: false });
+
+// Touch pinch-zoom
+let touches = null;
+
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) {
+    drag = { x: e.touches[0].clientX, y: e.touches[0].clientY, view: { ...view } };
+  } else if (e.touches.length === 2) {
+    drag = null;
+    touches = [
+      { x: e.touches[0].clientX, y: e.touches[0].clientY },
+      { x: e.touches[1].clientX, y: e.touches[1].clientY },
+    ];
+    touches.dist = Math.hypot(touches[1].x - touches[0].x, touches[1].y - touches[0].y);
+    touches.view = { ...view };
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && drag) {
+    const dx = (e.touches[0].clientX - drag.x) / canvas.clientWidth  * (drag.view.xMax - drag.view.xMin);
+    const dy = (e.touches[0].clientY - drag.y) / canvas.clientHeight * (drag.view.yMax - drag.view.yMin);
+    view.xMin = drag.view.xMin - dx;
+    view.xMax = drag.view.xMax - dx;
+    view.yMin = drag.view.yMin + dy;
+    view.yMax = drag.view.yMax + dy;
+    syncRangeInputs(); draw();
+  } else if (e.touches.length === 2 && touches) {
+    const d = Math.hypot(e.touches[1].clientX - e.touches[0].clientX,
+                         e.touches[1].clientY - e.touches[0].clientY);
+    const factor = touches.dist / d;
+    const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    const rect = canvas.getBoundingClientRect();
+    view = { ...touches.view };
+    zoom(factor, (cx - rect.left) * devicePixelRatio, (cy - rect.top) * devicePixelRatio);
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { drag = null; touches = null; });
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+addFunction('sin(x)');
+addFunction('x**2 / 4');
+resize();
+</script>
+</body>
+</html>
